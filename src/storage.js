@@ -58,6 +58,14 @@ const DEFAULT_DB = {
       platform: 'Instagram',
       category: 'Área Educativa',
       url: 'https://www.instagram.com/nivelinicial_chaco/'
+    },
+    {
+      id: 'acc-gobierno-chaco',
+      handle: '@gobiernodelchaco',
+      name: 'Gobierno del Chaco',
+      platform: 'Instagram',
+      category: 'Gobierno / Educación',
+      url: 'https://www.instagram.com/gobiernodelchaco/'
     }
   ],
   posts: []
