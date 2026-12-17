@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bandeja de Prensa — Regional Educativa X-A y X-B</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">DRE X-A/B</div>
+      <div>
+        <h1>Bandeja de Prensa — Educación Chaco</h1>
+        <p class="subtitle">
+          Cuenta propia:
+          <a id="ownIgLink" href="#" target="_blank" rel="noopener">Instagram (@regionaleducativarcia)</a>
+          ·
+          <a id="ownFbLink" href="#" target="_blank" rel="noopener">Facebook</a>
+        </p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="apiStatusBadge" class="status-pill demo">Modo Demo</span>
+      <button id="btnPreviewPrensi" class="btn btn-secondary" type="button">Vista previa WhatsApp</button>
+      <button id="btnSendPrensi" class="btn btn-success" type="button">Enviar a PrensiBot</button>
+      <button id="btnOpenSettings" class="btn btn-secondary" type="button">Configuración</button>
+      <a href="/api/posts/export.csv" class="btn btn-secondary">Exportar CSV</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-header">
+          <h2>Cuentas Objetivo</h2>
+          <span id="accountsCount" class="count-chip">0</span>
+        </div>
+        <p class="hint">Abre un perfil para ver lo último y usa <strong>Usar</strong> para redactar comentarios.</p>
+        <ul id="accountsList" class="accounts-list"></ul>
+
+        <details class="add-account-box">
+          <summary>+ Agregar cuenta de gobierno u organismo</summary>
+          <form id="addAccountForm" class="stack-form">
+            <input type="text" id="accHandle" placeholder="@usuario (ej. @gobiernodelchaco)" required />
+            <input type="text" id="accName" placeholder="Nombre visible (ej. Gobierno del Chaco)" />
+            <select id="accPlatform">
+              <option value="Instagram">Instagram</option>
+              <option value="Facebook">Facebook</option>
+              <option value="X / Twitter">X / Twitter</option>
+              <option value="Portal Web">Portal Web</option>
+            </select>
+            <input type="text" id="accCategory" placeholder="Categoría (ej. MECCyT / Beneficios)" />
+            <input type="url" id="accUrl" placeholder="https://www.instagram.com/..." required />
+            <button type="submit" class="btn btn-primary btn-sm">Guardar cuenta</button>
+          </form>
+        </details>
+      </section>
+    </aside>
+
+    <section class="content">
+      <section class="card analyzer-card">
+        <div class="card-header">
+          <h2>Analizar Publicación y Redactar Comentarios</h2>
+          <span class="hint-inline">Sin riesgo: la automatización solo lee y redacta</span>
+        </div>
+
+        <form id="analyzeForm" class="analyze-form">
+          <div class="form-row">
+            <div class="field">
+              <label for="postAccount">Cuenta de origen</label>
+              <select id="postAccount"></select>
+            </div>
+            <div class="field">
+              <label for="postUrl">Enlace directo al post (opcional)</label>
+              <input type="url" id="postUrl" placeholder="https://www.instagram.com/p/..." />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="postCaption">Texto / descripción de la publicación</label>
+            <textarea id="postCaption" rows="3" placeholder="Pega aquí el texto de la publicación (o pega una captura de pantalla abajo con Ctrl+V)..."></textarea>
+          </div>
+
+          <div class="dropzone" id="dropzone">
+            <input type="file" id="screenshotInput" accept="image/*" hidden />
+            <div id="dropzonePlaceholder">
+              <strong>Captura de pantalla (opcional):</strong> pega una imagen con <kbd>Ctrl+V</kbd> o <button type="button" id="btnPickImage" class="link-btn">selecciona un archivo</button>
+            </div>
+            <div id="imagePreviewBox" class="image-preview hidden">
+              <img id="imagePreview" alt="Vista previa de captura" />
+              <button type="button" id="btnClearImage" class="btn btn-sm btn-danger">Quitar imagen</button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" id="btnAnalyze" class="btn btn-primary">Generar 3 opciones de comentario</button>
+            <span id="analyzeStatus" class="status-text"></span>
+          </div>
+        </form>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Bandeja de Revisión</h2>
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-filter="pending" type="button">Pendientes (<span id="countPending">0</span>)</button>
+            <button class="tab" data-filter="done" type="button">Comentados (<span id="countDone">0</span>)</button>
+            <button class="tab" data-filter="all" type="button">Todos (<span id="countAll">0</span>)</button>
+          </div>
+        </div>
+        <div id="postsList" class="posts-list"></div>
+      </section>
+    </section>
+  </main>
+
+  <dialog id="settingsModal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Configuración de Prensa y Gemini</h3>
+        <button type="button" id="btnCloseSettings" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label for="apiKeyInput">Gemini API Key (Google AI Studio)</label>
+          <input type="password" id="apiKeyInput" placeholder="AIza..." />
+          <p class="hint">Se guarda localmente en el archivo <code>.env</code> del servidor. Si queda vacía, funciona en Modo Demo.</p>
+          <button type="button" id="btnSaveApiKey" class="btn btn-secondary btn-sm">Guardar API Key</button>
+          <span id="apiKeyMsg" class="status-text"></span>
+        </div>
+
+        <hr />
+
+        <div class="field">
+          <label for="tonePromptInput">Directrices de tono institucional</label>
+          <textarea id="tonePromptInput" rows="4"></textarea>
+          <button type="button" id="btnSaveTone" class="btn btn-primary btn-sm">Guardar directrices</button>
+          <span id="toneMsg" class="status-text"></span>
+        </div>
+
+        <hr />
+
+        <div class="field">
+          <label for="prensiWebhookInput">PrensiBot Webhook URL (WhatsApp)</label>
+          <input type="url" id="prensiWebhookInput" placeholder="https://prensi.macrointell.com.ar/api/webhook/prensa" />
+        </div>
+        <div class="field">
+          <label for="prensiTokenInput">PrensiBot Bearer Token</label>
+          <input type="password" id="prensiTokenInput" placeholder="Dejar vacío para mantener el actual" />
+        </div>
+        <div class="field">
+          <label for="apifyTokenInput">Apify Token (opcional — lectura automática 24h IG)</label>
+          <input type="password" id="apifyTokenInput" placeholder="apify_api_... (opcional)" />
+        </div>
+        <div class="field" style="flex-direction:row; align-items:center; gap:8px;">
+          <input type="checkbox" id="dailyEnabledInput" />
+          <label for="dailyEnabledInput" style="margin:0;">Enviar reporte automático todos los días a las 13:00 hs (ARG)</label>
+        </div>
+        <button type="button" id="btnSavePrensi" class="btn btn-primary btn-sm">Guardar config PrensiBot</button>
+        <span id="prensiMsg" class="status-text"></span>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="previewModal" class="modal">
+    <form method="dialog" class="modal-card">
+      <div class="modal-header">
+        <h3>Vista previa para WhatsApp (PrensiBot)</h3>
+        <button type="button" id="btnClosePreview" class="icon-btn" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="modal-body">
+        <pre id="previewText" style="white-space:pre-wrap; font-family:inherit; font-size:0.86rem; background:#f4f6f9; padding:12px; border-radius:8px; max-height:360px; overflow:auto;"></pre>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast hidden"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
