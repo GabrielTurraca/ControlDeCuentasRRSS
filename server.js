@@ -262,33 +262,37 @@ async function executePrensiBotReport({ dryRun = false, fetchFromApify = true } 
       if (item.postUrl && existingUrls.has(item.postUrl)) continue;
       if (!item.caption) continue;
 
-      const analysis = await generateCommentOptions({
-        apiKey: process.env.GEMINI_API_KEY,
-        accountName: item.accountHandle,
-        accountHandle: item.accountHandle,
-        caption: item.caption,
-        tonePrompt: db.ownAccount.tonePrompt,
-        recentComments
-      });
+      try {
+        const analysis = await generateCommentOptions({
+          apiKey: process.env.GEMINI_API_KEY,
+          accountName: item.accountHandle,
+          accountHandle: item.accountHandle,
+          caption: item.caption,
+          tonePrompt: db.ownAccount.tonePrompt,
+          recentComments
+        });
 
-      db.posts.unshift({
-        id: `post-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        accountId: item.accountId,
-        accountName: item.accountHandle,
-        accountHandle: item.accountHandle,
-        postUrl: item.postUrl,
-        caption: item.caption,
-        hasScreenshot: false,
-        mode: analysis.mode,
-        relevant: analysis.relevant,
-        topic: analysis.topic,
-        summary: analysis.summary,
-        options: analysis.options,
-        selectedComment: analysis.options[0]?.text || '',
-        status: analysis.relevant ? 'pending' : 'skipped',
-        createdAt: item.timestamp || new Date().toISOString(),
-        completedAt: null
-      });
+        db.posts.unshift({
+          id: `post-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          accountId: item.accountId,
+          accountName: item.accountHandle,
+          accountHandle: item.accountHandle,
+          postUrl: item.postUrl,
+          caption: item.caption,
+          hasScreenshot: false,
+          mode: analysis.mode,
+          relevant: analysis.relevant,
+          topic: analysis.topic,
+          summary: analysis.summary,
+          options: analysis.options,
+          selectedComment: analysis.options[0]?.text || '',
+          status: analysis.relevant ? 'pending' : 'skipped',
+          createdAt: item.timestamp || new Date().toISOString(),
+          completedAt: null
+        });
+      } catch (postErr) {
+        console.error(`[Prensa] Error analizando post ${item.postUrl}:`, postErr.message);
+      }
     }
     writeDb(db);
   }
@@ -323,30 +327,60 @@ app.post('/api/prensibot/send', async (req, res) => {
 });
 
 /**
+ * Returns { datePart: 'YYYY-MM-DD', hhmm: 'HH:MM' } in Argentina timezone reliably across OS/ICU locales.
+ */
+function getArgentinaDateTimeParts(date = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/Argentina/Buenos_Aires',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(date);
+
+  const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+  return {
+    datePart: `${map.year}-${map.month}-${map.day}`,
+    hhmm: `${map.hour}:${map.minute}`
+  };
+}
+
+let dailyJobRunning = false;
+
+/**
  * Daily 13:00hs (America/Argentina/Buenos_Aires) scheduler tick.
  */
 function startDailyScheduler() {
   setInterval(async () => {
+    if (dailyJobRunning) return;
     try {
       const db = readDb();
       if (!db.automation?.dailyReportEnabled) return;
 
-      const nowArg = new Date().toLocaleString('en-CA', {
-        timeZone: 'America/Argentina/Buenos_Aires',
-        hour12: false
-      });
-      const [datePart, timePart] = nowArg.split(', ');
-      const hhmm = (timePart || '').slice(0, 5);
+      const { datePart, hhmm } = getArgentinaDateTimeParts();
       const targetTime = db.automation.dailyTime || '13:00';
 
-      if (hhmm === targetTime && db.automation.lastDailyRunDate !== datePart) {
-        db.automation.lastDailyRunDate = datePart;
-        writeDb(db);
-        console.log(`[Scheduler ${targetTime}] Ejecutando reporte diario a PrensiBot...`);
-        await executePrensiBotReport({ dryRun: false, fetchFromApify: true });
+      if (hhmm >= targetTime && db.automation.lastDailyRunDate !== datePart) {
+        dailyJobRunning = true;
+        console.log(`[Scheduler ${hhmm}] Ejecutando reporte diario a PrensiBot (${datePart})...`);
+        const result = await executePrensiBotReport({ dryRun: false, fetchFromApify: true });
+        const latestDb = readDb();
+        latestDb.automation.lastDailyRunDate = datePart;
+        latestDb.automation.lastDailyError = null;
+        writeDb(latestDb);
+        console.log(`[Scheduler] Reporte enviado OK:`, result);
       }
     } catch (err) {
       console.error('[Scheduler] Error en envío diario a PrensiBot:', err);
+      try {
+        const latestDb = readDb();
+        latestDb.automation.lastDailyError = `${new Date().toISOString()}: ${err.message}`;
+        writeDb(latestDb);
+      } catch (_) {}
+    } finally {
+      dailyJobRunning = false;
     }
   }, 30 * 1000);
 }
