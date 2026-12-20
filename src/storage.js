@@ -16,7 +16,8 @@ const DEFAULT_DB = {
     webhookUrl: 'https://prensi.macrointell.com.ar/api/webhook/prensa',
     dailyReportEnabled: true,
     dailyTime: '13:00',
-    lastDailyRunDate: null
+    lastDailyRunDate: null,
+    customHolidays: []
   },
   accounts: [
     {

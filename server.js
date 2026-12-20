@@ -6,6 +6,7 @@ const { readDb, writeDb, getRecentUsedComments } = require('./src/storage');
 const { generateCommentOptions } = require('./src/gemini');
 const { sendToPrensiBot } = require('./src/prensibot');
 const { fetchInstagramPostsLast24h } = require('./src/apify');
+const { isNonWorkingDayArgentina } = require('./src/holidays');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -363,6 +364,17 @@ function startDailyScheduler() {
       const targetTime = db.automation.dailyTime || '13:00';
 
       if (hhmm >= targetTime && db.automation.lastDailyRunDate !== datePart) {
+        const dayCheck = await isNonWorkingDayArgentina(
+          datePart,
+          db.automation.customHolidays || []
+        );
+        if (dayCheck.skip) {
+          db.automation.lastDailyRunDate = datePart;
+          writeDb(db);
+          console.log(`[Scheduler] Omitido (${datePart}): ${dayCheck.reason}`);
+          return;
+        }
+
         dailyJobRunning = true;
         console.log(`[Scheduler ${hhmm}] Ejecutando reporte diario a PrensiBot (${datePart})...`);
         const result = await executePrensiBotReport({ dryRun: false, fetchFromApify: true });
